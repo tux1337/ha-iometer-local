@@ -7,7 +7,7 @@ from datetime import timedelta
 from aiohttp import ClientError
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.iometer_local.const import DOMAIN
 

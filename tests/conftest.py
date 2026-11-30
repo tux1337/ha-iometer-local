@@ -8,11 +8,9 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.iometer_local.const import DOMAIN
-
-pytest_plugins = "pytest_homeassistant_custom_component"
 
 HOST = "192.0.2.10"
 DEVICE_ID = "f0f2d298-aa67-4b22-9d3d-f099eca3066f"
@@ -43,12 +41,6 @@ STATUS_PAYLOAD: dict[str, Any] = {
         },
     },
 }
-
-
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations):
-    """Enable custom integrations in all tests."""
-    return
 
 
 @pytest.fixture(autouse=True)
