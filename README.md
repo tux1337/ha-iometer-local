@@ -53,16 +53,38 @@ Two more reasons:
 
 ## Installation
 
-### Marketplace / HACS
+### Marketplace (Home Assistant 2026 and newer)
 
-1. Open Marketplace (HACS), menu **Custom repositories**.
-2. Add `https://github.com/tux1337/ha-iometer-local` with category **Integration**.
-3. Install **IOmeter Local** and restart Home Assistant.
+Marketplace is the built-in successor of HACS. Custom repositories need a GitHub connection; if
+Marketplace asks for one, connect GitHub first.
+
+1. Open **Marketplace** in the sidebar.
+2. Open the menu (three dots, top right) and choose **Custom repositories**.
+3. Enter `https://github.com/tux1337/ha-iometer-local`, select the category **Integration** and
+   add it.
+4. Open **IOmeter Local** in the list and install it. Marketplace offers the latest release.
+5. Restart Home Assistant.
+6. Add the integration under **Settings > Devices & services**. The bridge is usually discovered
+   automatically; otherwise choose **Add integration > IOmeter Local** and enter its IP address.
+
+New releases show up as an update under **Settings > Updates** and in Marketplace, like any other
+Marketplace integration. Install the update and restart Home Assistant.
+
+### HACS (older Home Assistant versions)
+
+The same steps work in HACS: **HACS > three dots > Custom repositories**, add
+`https://github.com/tux1337/ha-iometer-local` with the category **Integration**, download
+**IOmeter Local**, restart Home Assistant and add the integration.
 
 ### Manual
 
-Copy `custom_components/iometer_local` into the `custom_components` folder of your Home Assistant
-configuration and restart Home Assistant.
+1. Download the latest release from the
+   [releases page](https://github.com/tux1337/ha-iometer-local/releases).
+2. Copy the folder `custom_components/iometer_local` into the `custom_components` folder of your
+   Home Assistant configuration (create the folder if it does not exist).
+3. Restart Home Assistant and add the integration under **Settings > Devices & services**.
+
+Manual installations do not get update notifications.
 
 ## Configuration
 
