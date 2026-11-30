@@ -86,6 +86,9 @@ class IOmeterDelayedSensor(IOmeterLocalEntity, BinarySensorEntity):
     """
 
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
+    # Diagnostic: bridges to other ecosystems (HomeKit) skip it instead of showing it as an
+    # occupancy sensor, and it stays off the default dashboard.
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_translation_key = "readings_delayed"
 
     def __init__(self, coordinator, status, tracker) -> None:

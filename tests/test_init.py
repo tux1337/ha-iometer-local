@@ -64,3 +64,16 @@ async def test_requests_close_the_connection(hass: HomeAssistant, mock_bridge, c
     assert mock_bridge.mock_calls
     for _method, _url, _data, headers in mock_bridge.mock_calls:
         assert headers["Connection"] == "close"
+
+
+async def test_all_binary_sensors_are_diagnostic(hass: HomeAssistant, mock_bridge, config_entry) -> None:
+    """Bridges such as HomeKit skip diagnostic entities instead of showing occupancy sensors."""
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    binaries = [
+        e for e in er.async_entries_for_config_entry(registry, config_entry.entry_id) if e.domain == "binary_sensor"
+    ]
+    assert binaries
+    assert all(e.entity_category is er.EntityCategory.DIAGNOSTIC for e in binaries)
