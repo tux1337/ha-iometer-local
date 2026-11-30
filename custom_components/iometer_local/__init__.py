@@ -1,0 +1,95 @@
+"""IOmeter Local: polls the IOmeter Bridge's local API."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_HOST, Platform
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.storage import Store
+
+from .api import IOmeterLocalClient
+from .const import (
+    CONF_AGE_BASELINE,
+    CONF_DELAY_HOLD,
+    CONF_DELAY_MARGIN,
+    CONF_SCAN_INTERVAL,
+    CONF_STATUS_INTERVAL,
+    DEFAULT_AGE_BASELINE,
+    DEFAULT_DELAY_HOLD,
+    DEFAULT_DELAY_MARGIN,
+    DEFAULT_SCAN_INTERVAL,
+    DEFAULT_STATUS_INTERVAL,
+    DOMAIN,
+    STORAGE_VERSION,
+)
+from .coordinator import IOmeterReadingCoordinator, IOmeterStatusCoordinator
+from .delay import WINDOW, DelayTracker
+
+PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BINARY_SENSOR]
+
+
+@dataclass
+class IOmeterLocalData:
+    """Runtime data of a config entry."""
+
+    client: IOmeterLocalClient
+    reading: IOmeterReadingCoordinator
+    status: IOmeterStatusCoordinator
+    tracker: DelayTracker
+    store: Store[dict[str, Any]]
+
+
+type IOmeterLocalConfigEntry = ConfigEntry[IOmeterLocalData]
+
+
+def option(entry: ConfigEntry, key: str, default: Any) -> Any:
+    """Return an option, falling back to the default."""
+    return entry.options.get(key, default)
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: IOmeterLocalConfigEntry) -> bool:
+    """Set up IOmeter Local from a config entry."""
+    client = IOmeterLocalClient(async_get_clientsession(hass), entry.data[CONF_HOST])
+
+    store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
+    stored = await store.async_load() or {}
+    scan_interval = float(option(entry, CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
+    tracker = DelayTracker(
+        margin=float(option(entry, CONF_DELAY_MARGIN, DEFAULT_DELAY_MARGIN)),
+        hold=float(option(entry, CONF_DELAY_HOLD, DEFAULT_DELAY_HOLD)),
+        fixed_baseline=float(option(entry, CONF_AGE_BASELINE, DEFAULT_AGE_BASELINE)) or None,
+        history=stored.get("hourly_minima"),
+        window=max(WINDOW, 3 * scan_interval),
+    )
+
+    @callback
+    def _save_history() -> None:
+        store.async_delay_save(lambda: {"hourly_minima": tracker.export()}, 10)
+
+    reading = IOmeterReadingCoordinator(hass, entry, client, scan_interval, tracker, _save_history)
+    status = IOmeterStatusCoordinator(
+        hass, entry, client, float(option(entry, CONF_STATUS_INTERVAL, DEFAULT_STATUS_INTERVAL))
+    )
+    await status.async_config_entry_first_refresh()
+    await reading.async_config_entry_first_refresh()
+
+    entry.runtime_data = IOmeterLocalData(client, reading, status, tracker, store)
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: IOmeterLocalConfigEntry) -> bool:
+    """Unload a config entry."""
+    data = entry.runtime_data
+    await data.store.async_save({"hourly_minima": data.tracker.export()})
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def _async_update_listener(hass: HomeAssistant, entry: IOmeterLocalConfigEntry) -> None:
+    """Reload when the options change."""
+    await hass.config_entries.async_reload(entry.entry_id)

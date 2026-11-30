@@ -1,0 +1,157 @@
+# IOmeter Local
+
+A Home Assistant integration for the [IOmeter](https://iometer.de/) Bridge that **polls** the bridge's
+local API instead of holding Server-Sent Events streams open, and that tells you when the bridge
+delivers its readings late.
+
+- Power every second (`/v1/json`), energy counters, phases and tariffs when the meter provides them
+- Bridge and core state every 30 seconds (`/v1/status`): Wi-Fi signal, core/bridge signal, core
+  connection, attachment, PIN status, power supply, battery, firmware versions
+- Detection of delayed readings, based on the bridge's `agePower`
+- Optional write throttling, so polling every second does not flood the recorder
+- Discovery via mDNS, set up and configured in the UI
+- No cloud, no extra Python dependencies
+
+## Why polling?
+
+The official IOmeter integration receives readings over Server-Sent Events (SSE). With the bridge
+firmware tested here (`app:build-110.5`), an SSE connection that dies **silently** - Wi-Fi drop,
+router or firewall losing its connection state, a client that just disappears - stalls the bridge's
+publishing path. While it hangs, the bridge does not answer other local clients either, and
+afterwards every reading arrives late by the length of the stall. The delay does not go away by
+itself; it stays until the update interval is switched to energy saving and back in the IOmeter app.
+
+Controlled tests with firewall rules, each blocking for about 60 seconds:
+
+| Blocked | Delay afterwards | `agePower` afterwards |
+|---|---|---|
+| nothing (baseline) | 3-6 s | 11-12 s |
+| internet only | unchanged | 11-12 s |
+| all traffic to and from the bridge | 12 s | 18-19 s |
+| only traffic between Home Assistant (SSE) and the bridge | 10-12 s | 18-19 s |
+| same, but with polling clients only, no SSE | **unchanged** | 11-12 s |
+
+Short polling requests cannot stall the bridge: a reply is small and leaves immediately, nothing
+waits for a client that has gone. Details, measurements and the discussion with the manufacturer:
+[energy-smart-control/iometer.py#4](https://github.com/energy-smart-control/iometer.py/issues/4).
+
+Two more reasons:
+
+- The bridge sends runs of bare `\r` between SSE events. The SSE client used by the official
+  integration drops every event after such a run, so in practice it only gets the first event of
+  each connection (a fix is pending in
+  [energy-smart-control/iometer.py#2](https://github.com/energy-smart-control/iometer.py/pull/2)).
+- The bridge serves HTTP with a shared pool of only 4 workers, and every open SSE stream occupies
+  one of them for its whole lifetime.
+
+## Requirements
+
+- IOmeter Bridge reachable in your network (local API on port 80)
+- Home Assistant 2025.1 or newer
+- Recommended: update interval **real time** in the IOmeter app. In energy-saving mode the bridge
+  only publishes significant changes, which locally means about one reading per minute.
+
+## Installation
+
+### Marketplace / HACS
+
+1. Open Marketplace (HACS), menu **Custom repositories**.
+2. Add `https://github.com/tux1337/ha-iometer-local` with category **Integration**.
+3. Install **IOmeter Local** and restart Home Assistant.
+
+### Manual
+
+Copy `custom_components/iometer_local` into the `custom_components` folder of your Home Assistant
+configuration and restart Home Assistant.
+
+## Configuration
+
+The bridge is usually discovered automatically. Otherwise add **IOmeter Local** under
+**Settings > Devices & services** and enter the bridge's IP address.
+
+Options (**Configure** on the integration):
+
+| Option | Default | Meaning |
+|---|---|---|
+| Reading poll interval | 1 s | How often `/v1/json` is polled |
+| Status poll interval | 30 s | How often `/v1/status` is polled |
+| Power change threshold | 0 W | Smaller changes are not written; the power sensor is still updated at least every 30 s |
+| Minimum interval between energy counter updates | 10 s | 0 writes every change |
+| Delay margin | 4 s | How far the age at publication may exceed the baseline |
+| Delay hold time | 120 s | How long the margin must be exceeded before *Readings delayed* turns on |
+| agePower baseline | 0 (learn) | Normal `agePower` with current readings; 0 learns it automatically |
+
+## Entities
+
+| Entity | Source | Notes |
+|---|---|---|
+| Power | `/v1/json` | W, every poll |
+| Average power | `/v1/json` | disabled by default |
+| Power phase 1-3 | `/v1/json` | only if the meter provides phase values |
+| Total consumption / Total production | `/v1/json` | energy counters, for the Energy dashboard |
+| Consumption tariff T1 / T2 | `/v1/json` | only if the meter provides tariffs |
+| Reading age (agePower) | `/v1/json` | diagnostic |
+| Reading delay | `/v1/json` | diagnostic, estimated delay in seconds |
+| Readings delayed | `/v1/json` | problem sensor, see below |
+| Meter number, Wi-Fi signal strength, Core/bridge signal strength | `/v1/status` | diagnostic |
+| Core power supply, Core battery, PIN status | `/v1/status` | diagnostic, battery only on battery power |
+| Bridge firmware, Core firmware | `/v1/status` | diagnostic, disabled by default |
+| Core connection, Core attached | `/v1/status` | diagnostic |
+
+## Delayed readings
+
+`agePower` is the time since the bridge received the last power reading. It carries a constant
+offset (about 7 seconds on `app:build-110.5`), but it rises by exactly the size of a backlog. The
+integration takes the lowest `agePower` of the last 60 seconds - the age at which a reading was
+published - and compares it with a baseline. The baseline is learned as the 10th percentile of the
+hourly minima of the last 7 days, so even a backlog that lasts a few days does not move it.
+
+- **Reading delay** shows the estimated delay in seconds.
+- **Readings delayed** turns on when the delay exceeds the margin for the hold time.
+
+To clear a backlog, switch the update interval in the IOmeter app to energy saving and back to real
+time. Example automation:
+
+```yaml
+automation:
+  - alias: "IOmeter readings delayed"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.iometer_readings_delayed
+        to: "on"
+    actions:
+      - action: notify.notify
+        data:
+          title: "IOmeter readings delayed"
+          message: >-
+            Readings arrive about {{ state_attr('binary_sensor.iometer_readings_delayed', 'delay') | round(0) }} s late.
+            Switch the update interval in the IOmeter app to energy saving and back to real time.
+```
+
+Replace the entity ID with the one of your device.
+
+## Moving from the official IOmeter integration
+
+The official integration and this one can run side by side, but only stopping the SSE streams
+removes the cause of the delays.
+
+1. Add **IOmeter Local** and check its values.
+2. Disable the official **IOmeter** integration (**Settings > Devices & services > IOmeter >
+   ... > Disable**). Its SSE streams close.
+3. To keep history, the Energy dashboard and automations working, give the new entities the entity
+   IDs of the old ones: rename or delete the old entities first, then rename the new ones.
+   Long-term statistics are stored per entity ID and continue. Energy counters in Wh and kWh are
+   converted automatically.
+
+## Development
+
+```bash
+python3.14 -m venv .venv
+.venv/bin/pip install -r requirements_test.txt
+.venv/bin/ruff check custom_components tests
+.venv/bin/python -m pytest -q
+```
+
+## License
+
+MIT, see [LICENSE](LICENSE). Not affiliated with IOmeter GmbH.

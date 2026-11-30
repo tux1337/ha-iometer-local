@@ -1,0 +1,128 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "IOmeter Bridge",
+        "description": "Enter the IP address or host name of your IOmeter Bridge. The integration polls the local API; it does not use Server-Sent Events.",
+        "data": {
+          "host": "Host"
+        },
+        "data_description": {
+          "host": "IP address or host name of the IOmeter Bridge in your network."
+        }
+      },
+      "zeroconf_confirm": {
+        "title": "IOmeter Bridge found",
+        "description": "Set up the IOmeter Bridge of meter {meter_number} at {host}?"
+      }
+    },
+    "error": {
+      "cannot_connect": "The bridge could not be reached.",
+      "invalid_response": "The device answered, but not like an IOmeter Bridge."
+    },
+    "abort": {
+      "already_configured": "This bridge is already configured.",
+      "cannot_connect": "The bridge could not be reached."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "IOmeter Local options",
+        "data": {
+          "scan_interval": "Reading poll interval",
+          "status_interval": "Status poll interval",
+          "power_threshold": "Power change threshold",
+          "energy_interval": "Minimum interval between energy counter updates",
+          "delay_margin": "Delay margin",
+          "delay_hold": "Delay hold time",
+          "age_baseline": "agePower baseline"
+        },
+        "data_description": {
+          "scan_interval": "How often /v1/json is polled. 1 s matches the bridge's real-time setting.",
+          "status_interval": "How often /v1/status is polled (signal strength, core state, firmware).",
+          "power_threshold": "Smaller power changes are not written to the database; the power sensor is still updated at least every 30 s. 0 writes every change.",
+          "energy_interval": "Energy counters are written at most this often. 0 writes every change.",
+          "delay_margin": "How far the age at publication may exceed the baseline before readings count as delayed.",
+          "delay_hold": "How long the margin must be exceeded before the problem sensor turns on.",
+          "age_baseline": "Normal agePower when readings are current. 0 learns it automatically (10th percentile of the hourly minima of the last 7 days)."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "power": {
+        "name": "Power"
+      },
+      "power_avg": {
+        "name": "Average power"
+      },
+      "power_phase": {
+        "name": "Power phase {phase_number}"
+      },
+      "total_consumption": {
+        "name": "Total consumption"
+      },
+      "consumption_tariff_t1": {
+        "name": "Consumption tariff T1"
+      },
+      "consumption_tariff_t2": {
+        "name": "Consumption tariff T2"
+      },
+      "total_production": {
+        "name": "Total production"
+      },
+      "age_power": {
+        "name": "Reading age (agePower)"
+      },
+      "reading_delay": {
+        "name": "Reading delay"
+      },
+      "meter_number": {
+        "name": "Meter number"
+      },
+      "wifi_rssi": {
+        "name": "Wi-Fi signal strength"
+      },
+      "core_bridge_rssi": {
+        "name": "Core/bridge signal strength"
+      },
+      "power_status": {
+        "name": "Core power supply",
+        "state": {
+          "battery": "Battery",
+          "wired": "Wired"
+        }
+      },
+      "battery_level": {
+        "name": "Core battery"
+      },
+      "pin_status": {
+        "name": "PIN status",
+        "state": {
+          "entered": "Entered",
+          "pending": "Pending",
+          "missing": "Missing"
+        }
+      },
+      "bridge_version": {
+        "name": "Bridge firmware"
+      },
+      "core_version": {
+        "name": "Core firmware"
+      }
+    },
+    "binary_sensor": {
+      "core_connection": {
+        "name": "Core connection"
+      },
+      "core_attachment": {
+        "name": "Core attached"
+      },
+      "readings_delayed": {
+        "name": "Readings delayed"
+      }
+    }
+  }
+}

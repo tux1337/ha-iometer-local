@@ -1,0 +1,128 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "IOmeter Bridge",
+        "description": "IP-Adresse oder Hostname der IOmeter Bridge eingeben. Die Integration fragt die lokale API ab und nutzt keine Server-Sent Events.",
+        "data": {
+          "host": "Host"
+        },
+        "data_description": {
+          "host": "IP-Adresse oder Hostname der IOmeter Bridge im Netzwerk."
+        }
+      },
+      "zeroconf_confirm": {
+        "title": "IOmeter Bridge gefunden",
+        "description": "IOmeter Bridge des Zählers {meter_number} unter {host} einrichten?"
+      }
+    },
+    "error": {
+      "cannot_connect": "Die Bridge ist nicht erreichbar.",
+      "invalid_response": "Das Gerät antwortet, aber nicht wie eine IOmeter Bridge."
+    },
+    "abort": {
+      "already_configured": "Diese Bridge ist bereits eingerichtet.",
+      "cannot_connect": "Die Bridge ist nicht erreichbar."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "IOmeter Local – Optionen",
+        "data": {
+          "scan_interval": "Abfrageintervall Messwerte",
+          "status_interval": "Abfrageintervall Status",
+          "power_threshold": "Schwelle für Leistungsänderungen",
+          "energy_interval": "Mindestabstand für Zählerstände",
+          "delay_margin": "Toleranz für Verzögerung",
+          "delay_hold": "Haltezeit für Verzögerung",
+          "age_baseline": "Normalwert agePower"
+        },
+        "data_description": {
+          "scan_interval": "Wie oft /v1/json abgefragt wird. 1 s passt zur Echtzeit-Einstellung der Bridge.",
+          "status_interval": "Wie oft /v1/status abgefragt wird (Signalstärke, Core-Zustand, Firmware).",
+          "power_threshold": "Kleinere Änderungen der Leistung werden nicht in die Datenbank geschrieben; der Sensor wird trotzdem spätestens alle 30 s aktualisiert. 0 schreibt jede Änderung.",
+          "energy_interval": "Zählerstände werden höchstens so oft geschrieben. 0 schreibt jede Änderung.",
+          "delay_margin": "Wie weit das Alter bei Veröffentlichung über dem Normalwert liegen darf, bevor Werte als verzögert gelten.",
+          "delay_hold": "Wie lange die Toleranz überschritten sein muss, bevor der Problem-Sensor anschlägt.",
+          "age_baseline": "Normaler agePower-Wert bei aktuellen Messwerten. 0 lernt ihn automatisch (10-%-Quantil der stündlichen Minima der letzten 7 Tage)."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "power": {
+        "name": "Leistung"
+      },
+      "power_avg": {
+        "name": "Durchschnittliche Leistung"
+      },
+      "power_phase": {
+        "name": "Leistung Phase {phase_number}"
+      },
+      "total_consumption": {
+        "name": "Gesamtbezug"
+      },
+      "consumption_tariff_t1": {
+        "name": "Verbrauch im Tarif T1"
+      },
+      "consumption_tariff_t2": {
+        "name": "Verbrauch im Tarif T2"
+      },
+      "total_production": {
+        "name": "Gesamteinspeisung"
+      },
+      "age_power": {
+        "name": "Messwert-Alter (agePower)"
+      },
+      "reading_delay": {
+        "name": "Verzögerung der Messwerte"
+      },
+      "meter_number": {
+        "name": "Zählernummer"
+      },
+      "wifi_rssi": {
+        "name": "WLAN-Signalstärke"
+      },
+      "core_bridge_rssi": {
+        "name": "Signalstärke Core/Bridge"
+      },
+      "power_status": {
+        "name": "Stromversorgung Core",
+        "state": {
+          "battery": "Batterie",
+          "wired": "Kabel"
+        }
+      },
+      "battery_level": {
+        "name": "Batterie Core"
+      },
+      "pin_status": {
+        "name": "PIN-Status",
+        "state": {
+          "entered": "Eingegeben",
+          "pending": "Ausstehend",
+          "missing": "Fehlt"
+        }
+      },
+      "bridge_version": {
+        "name": "Bridge-Firmware"
+      },
+      "core_version": {
+        "name": "Core-Firmware"
+      }
+    },
+    "binary_sensor": {
+      "core_connection": {
+        "name": "Core-Verbindung"
+      },
+      "core_attachment": {
+        "name": "Core befestigt"
+      },
+      "readings_delayed": {
+        "name": "Messwerte verzögert"
+      }
+    }
+  }
+}
