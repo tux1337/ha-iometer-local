@@ -1,5 +1,7 @@
 # IOmeter Local
 
+<img src="https://raw.githubusercontent.com/tux1337/ha-iometer-local/main/custom_components/iometer_local/brand/icon.png" alt="" width="96" align="right">
+
 A Home Assistant integration for the [IOmeter](https://iometer.de/) Bridge that **polls** the bridge's
 local API instead of holding Server-Sent Events streams open, and that tells you when the bridge
 delivers its readings late.
@@ -10,7 +12,7 @@ delivers its readings late.
 - Detection of delayed readings, based on the bridge's `agePower`
 - Optional write throttling, so polling every second does not flood the recorder
 - Discovery via mDNS, set up and configured in the UI
-- No cloud, no extra Python dependencies
+- No cloud, no extra Python dependencies: only libraries that ship with Home Assistant
 
 ## Why polling?
 
@@ -173,6 +175,14 @@ python3.14 -m venv .venv
 .venv/bin/ruff check custom_components tests
 .venv/bin/python -m pytest -q
 ```
+
+The tests use [`pytest-homeassistant`](https://github.com/home-assistant/core/tree/dev/packages/pytest-homeassistant),
+pinned to one Home Assistant release in `requirements_test.txt`. Dependabot proposes updates for it,
+for ruff and for the GitHub Actions once a week; a scheduled workflow runs the tests against the
+newest Home Assistant, betas included, every Monday.
+
+The icon is drawn for this project (`assets/icon.svg`) and is not the manufacturer's logo. Home
+Assistant shows it from `custom_components/iometer_local/brand/`.
 
 ## License
 
