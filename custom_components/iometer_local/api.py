@@ -14,6 +14,11 @@ from typing import Any
 
 import aiohttp
 
+# Close the connection after every reply. Idle keep-alive connections would hold one of the
+# bridge's few HTTP workers, and only requests on fresh connections were shown not to stall
+# the bridge when the network path breaks.
+_HEADERS = {"Accept": "application/json", "Connection": "close"}
+
 
 class IOmeterError(Exception):
     """Base error of the client."""
@@ -45,7 +50,7 @@ class IOmeterLocalClient:
         async with self._lock:
             try:
                 async with asyncio.timeout(timeout):
-                    async with self._session.get(url, headers={"Accept": "application/json"}) as response:
+                    async with self._session.get(url, headers=_HEADERS) as response:
                         if response.status != 200:
                             raise IOmeterConnectionError(f"{url} answered HTTP {response.status}")
                         data = await response.json(content_type=None)

@@ -54,3 +54,13 @@ async def test_unload_saves_history(hass: HomeAssistant, mock_bridge, config_ent
     assert config_entry.state is ConfigEntryState.NOT_LOADED
     stored = hass_storage[f"iometer_local.{config_entry.entry_id}"]["data"]["hourly_minima"]
     assert stored and stored[0][1] == 12.0
+
+
+async def test_requests_close_the_connection(hass: HomeAssistant, mock_bridge, config_entry) -> None:
+    """No idle keep-alive connections to the bridge."""
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert mock_bridge.mock_calls
+    for _method, _url, _data, headers in mock_bridge.mock_calls:
+        assert headers["Connection"] == "close"
