@@ -1,13 +1,15 @@
 {
   "domain": "iometer_local",
   "name": "IOmeter Local",
+  "categories": ["energy.meters_monitoring"],
   "codeowners": ["@tux1337"],
   "config_flow": true,
+  "connectivity": ["network"],
   "documentation": "https://github.com/tux1337/ha-iometer-local",
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/tux1337/ha-iometer-local/issues",
   "requirements": [],
-  "version": "1.0.0",
+  "version": "1.0.1",
   "zeroconf": ["_iometer._tcp.local."]
 }
