@@ -5,12 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 
+from . import api
 from .api import IOmeterLocalClient
 from .const import (
     CONF_AGE_BASELINE,
@@ -37,6 +38,7 @@ class IOmeterLocalData:
     """Runtime data of a config entry."""
 
     client: IOmeterLocalClient
+    session: aiohttp.ClientSession
     reading: IOmeterReadingCoordinator
     status: IOmeterStatusCoordinator
     tracker: DelayTracker
@@ -53,7 +55,16 @@ def option(entry: ConfigEntry, key: str, default: Any) -> Any:
 
 async def async_setup_entry(hass: HomeAssistant, entry: IOmeterLocalConfigEntry) -> bool:
     """Set up IOmeter Local from a config entry."""
-    client = IOmeterLocalClient(async_get_clientsession(hass), entry.data[CONF_HOST])
+    session = api.create_session()
+    try:
+        return await _async_setup(hass, entry, session)
+    except BaseException:
+        await session.close()
+        raise
+
+
+async def _async_setup(hass: HomeAssistant, entry: IOmeterLocalConfigEntry, session: aiohttp.ClientSession) -> bool:
+    client = IOmeterLocalClient(session, entry.data[CONF_HOST])
 
     store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
     stored = await store.async_load() or {}
@@ -77,7 +88,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: IOmeterLocalConfigEntry)
     await status.async_config_entry_first_refresh()
     await reading.async_config_entry_first_refresh()
 
-    entry.runtime_data = IOmeterLocalData(client, reading, status, tracker, store)
+    entry.runtime_data = IOmeterLocalData(client, session, reading, status, tracker, store)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -87,7 +98,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: IOmeterLocalConfigEntry
     """Unload a config entry."""
     data = entry.runtime_data
     await data.store.async_save({"hourly_minima": data.tracker.export()})
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        await data.session.close()
+    return unloaded
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: IOmeterLocalConfigEntry) -> None:

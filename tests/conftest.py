@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -47,6 +49,16 @@ STATUS_PAYLOAD: dict[str, Any] = {
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Enable custom integrations in all tests."""
     return
+
+
+@pytest.fixture(autouse=True)
+def mock_create_session(aioclient_mock):
+    """Route the integration's own force_close session through the HTTP mock."""
+    with patch(
+        "custom_components.iometer_local.api.create_session",
+        side_effect=lambda: aioclient_mock.create_session(asyncio.get_running_loop()),
+    ):
+        yield
 
 
 @pytest.fixture

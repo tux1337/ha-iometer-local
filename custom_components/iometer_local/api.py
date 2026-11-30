@@ -14,10 +14,20 @@ from typing import Any
 
 import aiohttp
 
-# Close the connection after every reply. Idle keep-alive connections would hold one of the
-# bridge's few HTTP workers, and only requests on fresh connections were shown not to stall
-# the bridge when the network path breaks.
+# Every request runs on a fresh connection that is closed after the reply. An idle keep-alive
+# connection would hold one of the bridge's few HTTP workers, and only requests on fresh
+# connections were shown not to stall the bridge when the network path breaks. aiohttp keeps
+# connections alive even with "Connection: close" in the request, so the session itself must
+# close them (see create_session).
 _HEADERS = {"Accept": "application/json", "Connection": "close"}
+
+
+def create_session() -> aiohttp.ClientSession:
+    """Return a session that closes every connection after the reply.
+
+    The caller owns the session and has to close it.
+    """
+    return aiohttp.ClientSession(connector=aiohttp.TCPConnector(force_close=True))
 
 
 class IOmeterError(Exception):

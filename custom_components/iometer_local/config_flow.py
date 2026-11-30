@@ -6,9 +6,8 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_HOST
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import callback
 from homeassistant.helpers import selector
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import voluptuous as vol
 
 try:
@@ -16,6 +15,7 @@ try:
 except ImportError:  # Home Assistant before 2025.1
     from homeassistant.components.zeroconf import ZeroconfServiceInfo  # type: ignore[no-redef]
 
+from . import api
 from .api import IOmeterConnectionError, IOmeterInvalidResponse, IOmeterLocalClient
 from .const import (
     CONF_AGE_BASELINE,
@@ -38,11 +38,15 @@ from .const import (
 )
 
 
-async def _probe(hass: HomeAssistant, host: str) -> tuple[str, str]:
+async def _probe(host: str) -> tuple[str, str]:
     """Check that the host is an IOmeter Bridge. Returns (device id, meter number)."""
-    client = IOmeterLocalClient(async_get_clientsession(hass), host)
-    status = await client.get_status(STATUS_TIMEOUT)
-    await client.get_json(JSON_TIMEOUT)
+    session = api.create_session()
+    try:
+        client = IOmeterLocalClient(session, host)
+        status = await client.get_status(STATUS_TIMEOUT)
+        await client.get_json(JSON_TIMEOUT)
+    finally:
+        await session.close()
     device_id = status.get("device", {}).get("id")
     meter_number = (status.get("meter") or {}).get("number") or ""
     if not device_id:
@@ -66,7 +70,7 @@ class IOmeterLocalConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             host = user_input[CONF_HOST].strip()
             try:
-                device_id, meter_number = await _probe(self.hass, host)
+                device_id, meter_number = await _probe(host)
             except IOmeterConnectionError:
                 errors["base"] = "cannot_connect"
             except IOmeterInvalidResponse:
@@ -85,7 +89,7 @@ class IOmeterLocalConfigFlow(ConfigFlow, domain=DOMAIN):
         """Set up a bridge found by mDNS."""
         host = discovery_info.host
         try:
-            device_id, meter_number = await _probe(self.hass, host)
+            device_id, meter_number = await _probe(host)
         except (IOmeterConnectionError, IOmeterInvalidResponse):
             return self.async_abort(reason="cannot_connect")
         await self.async_set_unique_id(device_id)
