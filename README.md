@@ -124,14 +124,31 @@ Options (**Configure** on the integration):
 
 ## Delayed readings
 
-`agePower` is the time since the bridge received the last power reading. It carries a constant
-offset (about 7 seconds on `app:build-110.5`), but it rises by exactly the size of a backlog. The
-integration takes the lowest `agePower` of the last 60 seconds - the age at which a reading was
-published - and compares it with a baseline. The baseline is learned as the 10th percentile of the
-hourly minima of the last 7 days, so even a backlog that lasts a few days does not move it.
+`agePower` is the time since the bridge received the last power reading. It rises by the size of
+a backlog. The integration takes the lowest `agePower` of the last 60 seconds - the age at which a
+reading was published - and compares it with a baseline. The baseline is learned as the 10th
+percentile of the hourly minima of the last 7 days, so even a backlog that lasts a few days does not
+move it.
 
 - **Reading delay** shows the estimated delay in seconds.
 - **Readings delayed** turns on when the delay exceeds the margin for the hold time.
+
+### Clock steps
+
+`agePower` is not a pure age: it also contains the error of the clock that time-stamps the
+readings. On `app:build-110.5` that clock is set every six hours, and `agePower` steps by a few
+seconds each time - once by 30 seconds - while the readings themselves stay on time.
+
+The integration tells the two apart. Subtracting `agePower` from the time of the request gives the
+moment the latest reading was received. A backlog never moves that moment backwards: while the
+bridge stalls, `agePower` grows second by second, and afterwards the readings come in order, only
+late. A clock step moves it backwards from one poll to the next - the newest reading would have
+been received before the previous one. Such a step is logged as a warning and compensated with a
+clock offset, which is kept across restarts. The offset never hides more than it has to: as soon as
+the corrected age falls below the baseline, it shrinks. A jump across a gap in polling (bridge
+unreachable) is not compensated and counts as delay.
+
+The delay sensor shows `clock_offset`, `last_clock_step` and `last_clock_step_size` as attributes.
 
 To clear a backlog, switch the update interval in the IOmeter app to energy saving and back to real
 time. Example automation:

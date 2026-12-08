@@ -101,9 +101,11 @@ async def test_delayed_readings(hass: HomeAssistant, mock_bridge, json_payload, 
     await _setup(hass, _entry(delay_hold=60, age_baseline=11))
     delayed = f"binary_sensor.{P}_readings_delayed"
     assert hass.states.get(delayed).state == "off"
-    json_payload["agePower"] = 18000
-    _serve(mock_bridge, json_payload, status_payload)
-    for _ in range(61):  # flush the 60 s window
+    for age in range(13000, 18001, 1000):  # the bridge stalls: agePower grows second by second
+        json_payload["agePower"] = age
+        _serve(mock_bridge, json_payload, status_payload)
+        await _tick(hass, freezer)
+    for _ in range(61):  # readings come again, 7 s late; flush the 60 s window
         await _tick(hass, freezer)
     assert float(hass.states.get(f"sensor.{P}_reading_delay").state) == 7.0
     assert hass.states.get(delayed).state == "off"  # hold time not over yet
@@ -115,3 +117,26 @@ async def test_delayed_readings(hass: HomeAssistant, mock_bridge, json_payload, 
     _serve(mock_bridge, json_payload, status_payload)
     await _tick(hass, freezer)
     assert hass.states.get(delayed).state == "off"
+
+
+async def test_clock_step_is_not_reported(
+    hass: HomeAssistant, mock_bridge, json_payload, status_payload, freezer, hass_storage, caplog
+) -> None:
+    """agePower jumps by 30 s from one poll to the next while readings keep coming."""
+    entry = _entry(delay_hold=0, age_baseline=11)
+    await _setup(hass, entry)
+    delayed = f"binary_sensor.{P}_readings_delayed"
+    json_payload["agePower"] = 42000
+    _serve(mock_bridge, json_payload, status_payload)
+    for _ in range(61):
+        await _tick(hass, freezer)
+    assert hass.states.get(delayed).state == "off"
+    assert hass.states.get(delayed).attributes["clock_offset"] == 30.0
+    delay = hass.states.get(f"sensor.{P}_reading_delay")
+    assert float(delay.state) == 1.0
+    assert delay.attributes["clock_offset"] == 30.0
+    assert delay.attributes["last_clock_step_size"] == 30.0
+    assert delay.attributes["last_clock_step"] is not None
+    assert "agePower jumped by 30.0 s" in caplog.text
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert hass_storage[f"iometer_local.{entry.entry_id}"]["data"]["clock_offset"] == 30.0

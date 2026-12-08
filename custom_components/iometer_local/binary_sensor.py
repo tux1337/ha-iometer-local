@@ -108,4 +108,5 @@ class IOmeterDelayedSensor(IOmeterLocalEntity, BinarySensorEntity):
             "delay": self._tracker.delay,
             "baseline": self._tracker.baseline,
             "margin": self._tracker.margin,
+            "clock_offset": round(self._tracker.clock_offset, 1),
         }

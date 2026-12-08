@@ -28,7 +28,7 @@ from .const import (
     STORAGE_VERSION,
 )
 from .coordinator import IOmeterReadingCoordinator, IOmeterStatusCoordinator
-from .delay import WINDOW, DelayTracker
+from .delay import MAX_GAP, WINDOW, DelayTracker
 
 PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BINARY_SENSOR]
 
@@ -75,11 +75,13 @@ async def _async_setup(hass: HomeAssistant, entry: IOmeterLocalConfigEntry, sess
         fixed_baseline=float(option(entry, CONF_AGE_BASELINE, DEFAULT_AGE_BASELINE)) or None,
         history=stored.get("hourly_minima"),
         window=max(WINDOW, 3 * scan_interval),
+        clock_offset=stored.get("clock_offset", 0.0),
+        max_gap=max(MAX_GAP, 2.5 * scan_interval),
     )
 
     @callback
     def _save_history() -> None:
-        store.async_delay_save(lambda: {"hourly_minima": tracker.export()}, 10)
+        store.async_delay_save(lambda: _stored(tracker), 10)
 
     reading = IOmeterReadingCoordinator(hass, entry, client, scan_interval, tracker, _save_history)
     status = IOmeterStatusCoordinator(
@@ -94,10 +96,15 @@ async def _async_setup(hass: HomeAssistant, entry: IOmeterLocalConfigEntry, sess
     return True
 
 
+def _stored(tracker: DelayTracker) -> dict[str, Any]:
+    """What survives a restart: the hourly minima and the clock offset."""
+    return {"hourly_minima": tracker.export(), "clock_offset": round(tracker.clock_offset, 3)}
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: IOmeterLocalConfigEntry) -> bool:
     """Unload a config entry."""
     data = entry.runtime_data
-    await data.store.async_save({"hourly_minima": data.tracker.export()})
+    await data.store.async_save(_stored(data.tracker))
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         await data.session.close()

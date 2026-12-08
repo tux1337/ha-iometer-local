@@ -83,8 +83,20 @@ class IOmeterReadingCoordinator(_GraceCoordinator):
         self._on_history = on_history
 
     async def _fetch(self) -> dict[str, Any]:
+        sent = time.monotonic()
         data = await self.client.get_json(JSON_TIMEOUT)
-        if self.tracker.add(time.monotonic(), time.time(), data.get("agePower")) and self._on_history:
+        received = time.monotonic()
+        tracker = self.tracker
+        changed = tracker.add((sent + received) / 2, time.time(), data.get("agePower"), received - sent)
+        if tracker.new_clock_step is not None:
+            _LOGGER.warning(
+                "%s: agePower jumped by %.1f s while readings kept coming. That is a step of the "
+                "clock that time-stamps the readings, not a delay; offset now %.1f s",
+                self.client.host,
+                tracker.new_clock_step,
+                tracker.clock_offset,
+            )
+        if changed and self._on_history:
             self._on_history()
         return data
 

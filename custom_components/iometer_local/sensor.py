@@ -23,6 +23,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from . import IOmeterLocalConfigEntry, option
 from .const import (
@@ -251,13 +252,18 @@ class IOmeterReadingSensor(IOmeterLocalEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        """Baseline and window minimum for the delay sensor."""
+        """Baseline, age at publication and clock offset for the delay sensor."""
         if self.entity_description.key != "reading_delay":
             return None
+        tracker = self._tracker
+        step = tracker.last_clock_step
         return {
-            "baseline": self._tracker.baseline,
-            "age_at_publication": self._tracker.window_min,
-            "learned_baseline": self._tracker.learned_baseline,
+            "baseline": tracker.baseline,
+            "age_at_publication": tracker.window_min,
+            "learned_baseline": tracker.learned_baseline,
+            "clock_offset": round(tracker.clock_offset, 1),
+            "last_clock_step": dt_util.utc_from_timestamp(step[0]).isoformat() if step else None,
+            "last_clock_step_size": round(step[1], 1) if step else None,
         }
 
     async def async_added_to_hass(self) -> None:
